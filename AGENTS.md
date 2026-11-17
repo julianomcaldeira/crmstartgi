@@ -24,3 +24,7 @@ O deploy é feito a partir do próprio repositório (build independente — ver 
 - Build: `npm run build`
 - Lint: `npm run lint`
 - Build da imagem: `docker build -t evoluacrm-web .`
+
+## Migração
+
+- Documentos da migração para backend próprio ficam em `docs/migracao/`, um arquivo por entregável numerado — mantém o histórico revisável no GitHub.
