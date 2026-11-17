@@ -5,16 +5,27 @@
 
 ## 0. Números reais do acoplamento (medidos no código)
 
+> Revisado após a aprovação do entregável 1 (ver nota sobre a contagem de chamadas abaixo).
+
 | Item | Briefing | Medido | Observação |
 |---|---|---|---|
-| Arquivos do frontend que usam o cliente Supabase | 77 | **94** | contando `src/` exceto `src/integrations/` |
-| Chamadas `supabase.*` | 331 | **715** | from 503 (inclui `storage.from`), auth 113, functions 41, storage 32, rpc 11, channel 8, removeChannel 7 |
+| Arquivos do frontend que importam o cliente | 98 (94 sem `src/integrations/`) | **94** sem `src/integrations/` (95 com) | 91 deles fazem ao menos uma chamada; 3 só importam tipos |
+| Chamadas `supabase.*` no frontend (`src/`) | 331 | **331 em linha única · 715 no total** | ver nota |
 | Tabelas/views acessadas pelo frontend | — | **58** | inclui a view `cnpj_cache_public` |
-| RPCs chamadas pelo frontend | 9 | **9** | bate com o briefing |
-| Buckets de Storage | 2 (proposals, contracts) | **8** | ver seção 4 — o briefing subestima |
+| RPCs chamadas pelo frontend | 9 | **9** | 11 chamadas |
+| Buckets de Storage | 2 (proposals, contracts) | **9** | `email-attachments` (vazio, sem uso) faltou na 1ª versão; inventário no entregável 2 |
 | Canais Realtime | 6 domínios | **8 canais** | ver seção 5 |
-| Edge Functions (pastas) | 52 | **48** + `_shared` | `sync-radar-leads`, `sync-radar-bndes`, `sync-radar-portal-compras` constam no `config.toml` mas **não existem** no repositório |
+| Edge Functions (pastas) | 52 | **47** + `_shared` | `sync-radar-*` (3) constam no `config.toml` mas **não existem** no repositório |
 | Migrations | 181 | **181** | bate |
+
+**Nota sobre 331 × 715.** As duas contagens são só do frontend (`src/`, excluindo `src/integrations/`); o código das funções servidor (`supabase/functions/`) **não** está incluído em nenhuma delas. A diferença é de forma de escrita: 331 chamadas têm `supabase.` e o método na mesma linha; outras 384 estão quebradas em linhas, como
+
+```ts
+const { data } = await supabase
+  .from("opportunities")
+```
+
+que uma busca linha a linha não pega. Medição multilinha: `from` 503 · `auth` 113 · `functions` 41 · `storage` 32 · `rpc` 11 · `channel` 8 · `removeChannel` 7 = **715**. É o volume real a substituir na fase 5. Para referência, o código servidor tem outras 270 referências a `supabase`, que serão reescritas (não migradas).
 
 Concentração (chamadas por arquivo): Admin 39 · Oportunidades 33 · FeiraVisitsDialog 24 · ProspectDetalhes 22 · Tarefas 21 · PropostaInsights 21 · Metas 20 · Contratos 20 · Prospects 19 · GenerateProposalDialog 17. Os 10 maiores arquivos somam ~32% do acoplamento — são os candidatos naturais para começar a fase 5 depois dos domínios simples.
 
@@ -101,7 +112,7 @@ Agrupadas por domínio, com o endpoint REST proposto. Números = quantidade de `
 
 ---
 
-## 4. Storage (8 buckets, não 2)
+## 4. Storage (9 buckets, não 2)
 
 | Bucket | Público hoje | Operações no front | Proposta |
 |---|---|---|---|
@@ -113,6 +124,7 @@ Agrupadas por domínio, com o endpoint REST proposto. Números = quantidade de `
 | `avatars` | sim | upload, getPublicUrl (2) | público |
 | `email-signatures` | sim | upload (2) + edge `import-signature-image` | público (imagens em e-mails) |
 | `product-logos` | sim | upload, getPublicUrl (2) | público |
+| `email-attachments` | não | nenhum uso no código, 0 objetos | descartar (decisão pendente) |
 
 Endpoints: `POST /files/:bucket` (multipart), `GET /files/:bucket/:path/signed-url`, `DELETE /files/:bucket/:path`. Autorização por dono do registro pai (oportunidade/tarefa/contrato), substituindo a regra atual de caminho `{userId}/...`.
 **Risco:** migrar os arquivos existentes (copiar objetos e manter caminhos para não quebrar URLs gravadas nas tabelas).
@@ -134,7 +146,7 @@ Recomendação: **SSE** (fluxo é só servidor→cliente; mais simples que WebSo
 
 ---
 
-## 6. Edge Functions (48) — resumo por grupo
+## 6. Edge Functions (47) — resumo por grupo
 
 Mapa completo função→endpoint fica no **Entregável 4**. Visão de risco:
 
@@ -168,16 +180,39 @@ Mapa completo função→endpoint fica no **Entregável 4**. Visão de risco:
 
 ## 8. Riscos principais e decisões necessárias
 
-1. **O app atual para de funcionar no dia em que o frontend apontar para um backend que não existe.** O Lovable não hospeda servidor Node; o backend precisa estar no ar (seu servidor/Docker) antes do corte. Recomendação para a fase 5: criar `src/api/` como **camada adaptadora** — enquanto `VITE_API_URL` não estiver definido, ela continua usando o backend atual; quando estiver, usa o Node. Assim build, lint e o sistema em produção nunca quebram durante a migração, e a remoção final do Supabase vira um passo único e reversível.
-2. **Exportação de dados:** dados das 67 tabelas + arquivos dos 8 buckets + senhas. Confirmar o método de exportação antes de começar.
-3. **Segurança:** hoje a autorização está em RLS. Toda rota Node precisa reproduzir as regras de dono/papel (vendedor vê tudo, edita só o que é seu; admin/gestor tudo; pré-vendas transfere e vê anexos). O Entregável 7 trará a lista verificável.
-4. **Fila de e-mail e crons** dependem de extensões exclusivas (pgmq, pg_cron, pg_net) → reescrever com worker Node.
-5. **IA:** a chave atual é do Lovable e não funciona fora dele → custo de provedor próprio.
-6. **Divergências do briefing:** 94 arquivos/715 chamadas (não 77/331), 8 buckets (não 2), 48 funções (não 52; 3 `sync-radar-*` referenciadas e ausentes). Confirmar se as funções de radar devem ser recriadas.
+### 8.1 Código do frontend (`src/`) — **migrado** na fase 5
+
+| Risco | Onde | Nível |
+|---|---|---|
+| Volume: 715 chamadas em 91 arquivos trocadas pela camada `ApiClient` | 10 arquivos concentram ~32% (seção 0) | Alto |
+| `auth.getUser()` em ~60 arquivos para obter o usuário | trocar por `useAuth().user` | Alto (volume) |
+| Regras de negócio calculadas na tela (metas, dashboard, relatórios, `useCanEdit`, "minha carteira") | `Metas`, `Dashboard`, `Relatorios`, `MetricasEquipe`, `ProductivityTab`, `useCanEdit` | Alto |
+| Realtime (8 canais) → SSE | Dashboard, AlertsPanel, PropostaInsights, importações | Médio |
+| Upload/URL de arquivos → endpoints `/files` | 32 usos de Storage | Médio |
+| Produção quebrar durante a migração | todo o front | **Alto** → mitigado pela camada adaptadora (8.3) |
+
+### 8.2 Código servidor (`supabase/functions/` e banco) — **reescrito** em Node
+
+| Risco | Onde | Nível |
+|---|---|---|
+| Autorização hoje em RLS: sem RLS, rota sem middleware vaza tudo | todas as tabelas | **Crítico** → matriz de permissões no entregável 3 |
+| Fila de e-mail e crons dependem de `pgmq`, `pg_cron`, `pg_net` | `process-email-queue`, `zoho-pull-*`, funções `email_queue_*` | Alto |
+| Regras no banco (transferência de carteira, aprovação, versionamento, auditoria) | funções/triggers — ver entregável 2, seção 1.3 | Alto |
+| Chave de IA do Lovable não funciona fora dele | 12 funções de IA | Médio (custo de provedor próprio) |
+| Zoho: Redirect URI muda de domínio | `zoho-oauth-*` | Médio |
+| API de agentes externos (`api`) tem consumidores fora do sistema | contrato PostgREST-like | Alto (8.3) |
+| Exportação de dados, senhas e arquivos | — | **Resolvido no entregável 2** (export oficial, hash bcrypt preservado, 964 objetos inventariados) |
+| Ingestão do Radar (`sync-radar-*`) | código inexistente na origem | fora do escopo (entregável 2, seção 5) |
+
+### 8.3 Condições aprovadas para os próximos entregáveis
+
+1. **Matriz de permissões no entregável 3**, junto com o contrato da API (não mais no 7): papel × recurso × ação, substituindo cada policy de RLS. Toda rota nasce com middleware de autenticação e autorização; rota sem regra explícita é recusada por padrão.
+2. **API de agentes externos** (`api`, filtros `eq.`, `in.`, `lt.`, `not.`…): o contrato novo não pode quebrar os consumidores. O entregável 3 decide entre manter rota compatível ou versionar (`/v1/agent/*`) e documenta a migração dos consumidores.
+3. **Camada adaptadora da fase 5**: uma única interface `ApiClient` com duas implementações (Supabase agora, HTTP depois), escolhida **em um único ponto** (`src/api/index.ts`). Nenhum outro arquivo testa variável de ambiente para decidir o backend.
 
 ## 9. Ordem sugerida de execução da fase 5 (após entregáveis 2–4)
 
-1. `src/api/client.ts` + auth (login/refresh/me) + adaptador.
+1. `src/api/` com a interface `ApiClient`, as implementações Supabase e HTTP e a escolha única em `src/api/index.ts`; auth (login/refresh/me).
 2. Domínios de baixo risco: knowledge base, produtos, motivos de perda, templates, diagnóstico (config).
 3. Usuários/admin, API keys, feiras.
 4. Clientes/prospects + transferência de carteira.
