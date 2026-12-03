@@ -1,0 +1,16 @@
+ALTER POLICY "Everyone can view active campaigns" ON public.campaigns USING ((select public.is_crm_member((select auth.uid()))));
+ALTER POLICY "Everyone can view task templates" ON public.campaign_task_templates USING ((select public.is_crm_member((select auth.uid()))));
+ALTER POLICY "Users can view client campaigns" ON public.client_campaigns USING ((select public.is_crm_member((select auth.uid()))));
+ALTER POLICY "Authenticated can view client-feira links" ON public.client_feiras USING ((select public.is_crm_member((select auth.uid()))));
+ALTER POLICY "Users can view all photos" ON public.client_feira_photos USING ((select public.is_crm_member((select auth.uid()))));
+ALTER POLICY "Users can view all knowledge base items" ON public.knowledge_base USING ((select public.is_crm_member((select auth.uid()))));
+ALTER POLICY "Everyone can view comments" ON public.knowledge_base_comments USING ((select public.is_crm_member((select auth.uid()))));
+ALTER POLICY "Authenticated can view knowledge base history" ON public.knowledge_base_history USING ((select public.is_crm_member((select auth.uid()))));
+ALTER POLICY "All authenticated can view contract templates" ON public.contract_templates USING ((select public.is_crm_member((select auth.uid()))));
+ALTER POLICY "Authenticated can view templates" ON public.proposal_templates USING ((select public.is_crm_member((select auth.uid()))));
+ALTER POLICY "Users can view all AI analyses" ON public.prospect_ai_analyses USING ((select public.is_crm_member((select auth.uid()))));
+ALTER POLICY "Everyone can create fairs" ON public.feiras WITH CHECK ((select public.is_crm_member((select auth.uid()))));
+ALTER POLICY "Authenticated can insert CNPJ cache" ON public.cnpj_cache WITH CHECK ((select public.is_crm_member((select auth.uid()))));
+ALTER POLICY "Authenticated can insert alerts" ON public.opportunity_alerts WITH CHECK ((select public.is_crm_member((select auth.uid()))));
+ALTER POLICY "Authenticated pode inserir leads" ON public.radar_leads WITH CHECK ((select public.is_crm_member((select auth.uid()))));
+ALTER POLICY "Authenticated pode inserir histórico" ON public.radar_sync_history WITH CHECK ((select public.is_crm_member((select auth.uid()))));
