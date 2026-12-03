@@ -156,6 +156,14 @@ const Feiras = () => {
         return;
       }
 
+      const invalidDate = [formData.start_date, formData.end_date].some(
+        (d) => d && (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(parseDateOnly(d).getTime()))
+      );
+      if (invalidDate) {
+        toast.error("Data inválida. Confira o ano informado.");
+        return;
+      }
+
       // Previne duplicatas (case-insensitive, trim) — espelha índice único do banco
       const normalized = formData.name.trim().toLowerCase();
       const { data: dupCheck } = await supabase
@@ -524,6 +532,7 @@ const Feiras = () => {
                     <Input
                       id="start_date"
                       type="date"
+                      max="9999-12-31"
                       value={formData.start_date}
                       onChange={(e) =>
                         setFormData({ ...formData, start_date: e.target.value })
@@ -536,6 +545,7 @@ const Feiras = () => {
                     <Input
                       id="end_date"
                       type="date"
+                      max="9999-12-31"
                       value={formData.end_date}
                       onChange={(e) =>
                         setFormData({ ...formData, end_date: e.target.value })
