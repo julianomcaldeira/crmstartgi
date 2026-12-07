@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -808,7 +809,17 @@ const Dashboard = () => {
                   >
                     <div className="flex-1 min-w-0">
                       <p className="font-medium text-xs truncate">
-                        {opp.clients?.company_name || opp.clients?.trade_name}
+                        {opp.client_id ? (
+                          <Link
+                            to={`/prospects/${opp.client_id}`}
+                            className="text-primary hover:underline focus-visible:underline focus-visible:outline-none"
+                            title="Abrir conta para editar"
+                          >
+                            {opp.clients?.company_name || opp.clients?.trade_name}
+                          </Link>
+                        ) : (
+                          opp.clients?.company_name || opp.clients?.trade_name
+                        )}
                       </p>
                       <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                         <Badge variant="outline" className="text-xs px-1 py-0">
